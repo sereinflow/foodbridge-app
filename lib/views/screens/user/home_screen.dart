@@ -9,6 +9,7 @@ import 'package:food_bridge/views/screens/user/post_details_screen.dart';
 import 'package:food_bridge/views/screens/post/create_post_screen.dart';
 import 'package:food_bridge/controllers/auth_controller.dart';
 import 'package:food_bridge/views/screens/chat/chat_list_screen.dart';
+import 'package:food_bridge/views/screens/user/checkout_screen.dart';
 import 'package:get/get.dart';
 
 class UserHomeScreen extends StatefulWidget {
@@ -638,8 +639,12 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
                     height: 32,
                     child: ElevatedButton(
                       onPressed: () {
-                        final homeController = Get.find<HomeController>();
-                        homeController.collect(item);
+                        if (item.type == 'Sale') {
+                          Get.to(() => CheckoutScreen(post: item));
+                        } else {
+                          final homeController = Get.find<HomeController>();
+                          homeController.collect(item);
+                        }
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primary,

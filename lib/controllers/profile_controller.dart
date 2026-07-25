@@ -41,13 +41,20 @@ class ProfileController extends GetxController {
 
   @override
   void onClose() {
-    nameController.dispose();
-    phoneController.dispose();
-    bioController.dispose();
+    // Do NOT dispose text controllers here — ProfileController may be reused
+    // after GetX lifecycle events if the widget is still alive in an IndexedStack.
     super.onClose();
   }
 
   void toggleEdit() {
+    if (!isEditing.value) {
+      // Re-initialize controllers with latest user data each time edit mode is entered,
+      // so stale or disposed controller instances are never accessed.
+      final user = _authController.userModel.value;
+      nameController = TextEditingController(text: user?.name ?? '');
+      phoneController = TextEditingController(text: user?.phone ?? '');
+      bioController = TextEditingController(text: user?.bio ?? '');
+    }
     isEditing.value = !isEditing.value;
   }
 

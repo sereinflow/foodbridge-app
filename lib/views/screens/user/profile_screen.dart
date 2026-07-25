@@ -9,6 +9,9 @@ import 'package:food_bridge/utils/theme/spacing.dart';
 import 'package:food_bridge/utils/theme/typography.dart';
 import 'package:food_bridge/views/screens/user/reviews_screen.dart';
 import 'package:food_bridge/views/screens/user/my_posts_screen.dart';
+import 'package:food_bridge/views/screens/user/help_faq_screen.dart';
+import 'package:food_bridge/views/screens/user/about_us_screen.dart';
+import 'package:food_bridge/views/screens/user/terms_screen.dart';
 import 'package:food_bridge/views/screens/user/my_orders_screen.dart';
 import 'package:food_bridge/views/widgets/app_card.dart';
 import 'package:food_bridge/views/widgets/custom_bw_button.dart';
@@ -20,16 +23,32 @@ import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/intl.dart';
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
   @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  late final ProfileController controller;
+  late final StatsController statsController;
+  late final AuthController authController;
+  late final ThemeController themeController;
+  late final LocalizationService localizationService;
+
+  @override
+  void initState() {
+    super.initState();
+    controller = Get.put(ProfileController());
+    statsController = Get.put(StatsController());
+    authController = Get.find<AuthController>();
+    themeController = Get.find<ThemeController>();
+    localizationService = Get.find<LocalizationService>();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final ProfileController controller = Get.put(ProfileController());
-    final StatsController statsController = Get.put(StatsController());
-    final AuthController authController = Get.find<AuthController>();
-    final ThemeController themeController = Get.find<ThemeController>();
-    final LocalizationService localizationService = Get.find<LocalizationService>();
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -548,19 +567,19 @@ class ProfileScreen extends StatelessWidget {
               _buildSettingsTile(
                 icon: Icons.help_outline,
                 title: 'help_faq'.tr,
-                onTap: () {},
+                onTap: () => Get.to(() => const HelpFaqScreen()),
               ),
               const Divider(height: 1, indent: 56),
               _buildSettingsTile(
                 icon: Icons.info_outline,
                 title: 'about_us'.tr,
-                onTap: () {},
+                onTap: () => Get.to(() => const AboutUsScreen()),
               ),
               const Divider(height: 1, indent: 56),
               _buildSettingsTile(
                 icon: Icons.verified_user_outlined,
                 title: 'terms'.tr,
-                onTap: () {},
+                onTap: () => Get.to(() => const TermsScreen()),
               ),
             ],
           ),

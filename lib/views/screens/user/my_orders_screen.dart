@@ -1,17 +1,19 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:food_bridge/controllers/auth_controller.dart';
+import 'package:food_bridge/controllers/review_controller.dart';
 import 'package:food_bridge/models/food_post_model.dart';
 import 'package:food_bridge/models/order_model.dart';
 import 'package:food_bridge/models/refund_model.dart';
+import 'package:food_bridge/models/review_model.dart';
 import 'package:food_bridge/utils/theme/colors.dart';
 import 'package:food_bridge/utils/theme/spacing.dart';
 import 'package:food_bridge/utils/theme/typography.dart';
 import 'package:food_bridge/views/screens/user/main_layout_screen.dart';
-import 'package:food_bridge/views/widgets/custom_bw_button.dart';
 import 'package:food_bridge/views/widgets/custom_confirmation_dialog.dart';
 import 'package:food_bridge/views/widgets/empty_state_widget.dart';
 import 'package:food_bridge/views/widgets/loading_state_widget.dart';
+import 'package:food_bridge/views/widgets/review_dialog.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
@@ -28,10 +30,13 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
   List<OrderModel> _orders = [];
   final Map<String, FoodPostModel> _postsCache = {};
   final Map<String, RefundModel> _refundsCache = {};
+  final Map<String, bool> _hasReviewed = {};
+  late final ReviewController _reviewController;
 
   @override
   void initState() {
     super.initState();
+    _reviewController = Get.put(ReviewController());
     _fetchOrders();
   }
 
@@ -71,6 +76,15 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
             refundSnapshot.docs.first.data(),
             refundSnapshot.docs.first.id,
           );
+        }
+
+        // Check if buyer already reviewed this order
+        if (order.orderStatus == 'Completed' || order.orderStatus == 'Ready for Pickup') {
+          final existing = await _reviewController.getExistingReview(
+            order.orderId,
+            buyerId,
+          );
+          _hasReviewed[order.orderId] = existing != null;
         }
       }
 
@@ -168,9 +182,47 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
     );
   }
 
+  void _showReviewDialog(OrderModel order, FoodPostModel? post) {
+    final sellerId = post?.userId;
+    if (sellerId == null) return;
+
+
+    ReviewDialog.show(
+      context: context,
+      title: 'Rate Seller',
+      subtitle: 'How was your experience with "${post?.title ?? 'this item'}"?',
+      onSubmit: (rating, comment) => _reviewController.submitReview(
+        reviewedUserId: sellerId,
+        reviewedUserName: post?.userName ?? 'Seller',
+        rating: rating,
+        comment: comment,
+        type: ReviewType.buyerToSeller,
+        requestId: order.orderId,
+        postId: order.foodPostId,
+      ).then((success) {
+        if (success) {
+          setState(() => _hasReviewed[order.orderId] = true);
+        }
+        return success;
+      }),
+    );
+  }
+
+
   Widget _buildOrderCard(OrderModel order, FoodPostModel? post, RefundModel? refund) {
     final formattedDate = DateFormat('dd MMM yyyy, hh:mm a').format(order.createdAt);
-    final isCancellable = order.orderStatus == 'Pending Payment' || order.orderStatus == 'Processing';
+    const terminalStatuses = {
+      'Completed',
+      'Cancelled',
+      'Refund Requested',
+      'Refund Approved',
+      'Refunded',
+    };
+    final isCancellable = !terminalStatuses.contains(order.orderStatus);
+    final canReview = (order.orderStatus == 'Completed' || order.orderStatus == 'Ready for Pickup')
+        && !(_hasReviewed[order.orderId] ?? false);
+    final alreadyReviewed = (order.orderStatus == 'Completed' || order.orderStatus == 'Ready for Pickup')
+        && (_hasReviewed[order.orderId] ?? false);
 
     return Card(
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
@@ -202,7 +254,7 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                           width: 60,
                           height: 60,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Container(
+                          errorBuilder: (_, e, st) => Container(
                             width: 60,
                             height: 60,
                             color: Colors.grey.shade200,
@@ -254,6 +306,26 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     ),
                     child: const Text("Cancel Order", style: TextStyle(fontSize: 12)),
+                  ),
+                if (canReview)
+                  ElevatedButton.icon(
+                    onPressed: () => _showReviewDialog(order, post),
+                    icon: const Icon(Icons.star_outline, size: 16),
+                    label: const Text('Rate Seller', style: TextStyle(fontSize: 12)),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.amber.shade700,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    ),
+                  ),
+                if (alreadyReviewed)
+                  Row(
+                    children: [
+                      const Icon(Icons.check_circle, color: Colors.green, size: 14),
+                      const SizedBox(width: 4),
+                      Text('Reviewed', style: AppTypography.labelSmall.copyWith(color: Colors.green)),
+                    ],
                   ),
               ],
             ),
